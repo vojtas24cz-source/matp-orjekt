@@ -4,7 +4,7 @@ ctx.imageSmoothingEnabled = false;
 
 const keys = new Set();
 const player = { x: 112, y: 0, hp: 3, stance: 'neutral', poseAngle: 0, poseTarget: 0, attack: 0, attackCooldown: 0, attackDir: 'neutral', guardTime: 0, guarding: false, stun: 0, clash: 0, hit: 0, walkPhase: 0, moving: false };
-const enemy = { x: 345, hp: 3, stance: 'neutral', poseAngle: 0, poseTarget: 0, attack: 0, impact: 0, windup: 0, attackDir: 'neutral', guard: 0, stun: 0, clash: 0, hit: 0, cooldown: .55, defeatTimer: 0, walkPhase: 0, moving: false };
+const enemy = { x: 345, hp: 3, stance: 'neutral', poseAngle: 0, poseTarget: 0, attack: 0, impact: 0, windup: 0, attackDir: 'neutral', guard: 0, reactionTimer: 0, reactionStance: null, observedPlayerStance: 'neutral', stun: 0, clash: 0, hit: 0, cooldown: .55, defeatTimer: 0, walkPhase: 0, moving: false };
 let floorScroll = 0, level = 1, message = 'Přibliž se k soupeři', messageTime = 0, gameOver = false;
 const ground = 224;
 player.y = ground;
@@ -28,6 +28,7 @@ function syncPlayerStance() {
 function resetEnemy() {
   enemy.hp = 3; enemy.x = 350; enemy.cooldown = .55; enemy.windup = 0; enemy.defeatTimer = 0;
   enemy.attack = 0; enemy.impact = 0; enemy.hit = 0; enemy.guard = 0; enemy.stun = 0; enemy.clash = 0;
+  enemy.reactionTimer = 0; enemy.reactionStance = null; enemy.observedPlayerStance = player.stance;
   enemy.stance = 'neutral'; enemy.poseAngle = 0; enemy.poseTarget = 0;
   level++; document.querySelector('#level').textContent = level;
   say('Nový soupeř! Pozor na jeho postoj', 1.5);
@@ -83,6 +84,19 @@ function update(dt) {
     if (enemy.defeatTimer <= 0) resetEnemy();
   }
   syncPlayerStance();
+  if (player.stance !== enemy.observedPlayerStance) {
+    enemy.observedPlayerStance = player.stance;
+    if (enemy.guard > 0 && enemy.stun <= 0 && Math.random() < .55) {
+      enemy.reactionStance = player.stance; enemy.reactionTimer = .16;
+    }
+  }
+  if (enemy.reactionTimer > 0) {
+    enemy.reactionTimer -= dt;
+    if (enemy.reactionTimer <= 0) {
+      if (enemy.guard > 0 && enemy.stun <= 0 && enemy.reactionStance) setStance(enemy, enemy.reactionStance);
+      enemy.reactionStance = null;
+    }
+  }
   player.guarding = keys.has('shiftleft') && player.guardTime > 0 && player.stun <= 0 && player.attack <= 0;
   player.poseAngle += (player.poseTarget-player.poseAngle)*Math.min(1,dt*12);
   enemy.poseAngle += (enemy.poseTarget-enemy.poseAngle)*Math.min(1,dt*12);
@@ -92,7 +106,7 @@ function update(dt) {
   player.x = Math.max(45, Math.min(player.x, 235));
 
   const enemyPreviousX = enemy.x;
-  if (enemy.defeatTimer <= 0 && enemy.stun <= 0 && enemy.windup <= 0 && enemy.attack <= 0) enemy.x = Math.max(player.x + 102, enemy.x - 10 * dt);
+  if (enemy.defeatTimer <= 0 && enemy.stun <= 0 && enemy.windup <= 0 && enemy.attack <= 0) enemy.x = Math.max(player.x + 102, enemy.x - 18 * dt);
   if (moving) player.walkPhase += dt * 13;
   if (enemy.x !== enemyPreviousX) enemy.walkPhase += dt * 8;
   player.moving = moving;
@@ -114,14 +128,14 @@ function update(dt) {
       if (enemy.windup <= 0) { enemy.attack = .34; enemy.impact = .14; }
     }
     else if (enemy.cooldown <= 0 && enemy.guard <= 0 && Math.abs(enemy.x - player.x) < 158) {
-      if (Math.random() < .12) {
-        const guardStance = ['up','down','neutral'][Math.floor(Math.random()*3)];
-        setStance(enemy, guardStance);
-        enemy.guard = 1; enemy.cooldown = .25;
+      if (Math.random() < .24) {
+        // The enemy reads the player's current sword plane and may try to meet it with a guard.
+        setStance(enemy, player.stance);
+        enemy.guard = .75; enemy.cooldown = .2;
       } else {
         enemy.attackDir = ['up','down','neutral'][Math.floor(Math.random()*3)];
         setStance(enemy, enemy.attackDir);
-        enemy.windup = .82; enemy.cooldown = 1.5;
+        enemy.windup = .58; enemy.cooldown = 1.5;
       }
     }
     }
@@ -181,12 +195,14 @@ function drawFighter(fighter, isEnemy) {
   ctx.quadraticCurveTo(px,ground-73+bodyY,px-13,ground-68+bodyY);ctx.fill();
   ctx.beginPath();ctx.ellipse(px,ground-79+bodyY,10,13,0,0,Math.PI*2);ctx.fill();
   ctx.beginPath();ctx.ellipse(px-facing*5,ground-90+bodyY,6,5,-.3,0,Math.PI*2);ctx.fill();
-  const litEyes=isEnemy?[fighter.hp>=3,fighter.hp>=2]:[true,true];
+  const litEyes=[fighter.hp>=3,fighter.hp>=2];
   for(let i=0;i<2;i++){
     const lit=litEyes[i], eyeX=px+facing*(3+i*5), eyeY=ground-80+bodyY;
     ctx.shadowColor=lit?(isEnemy?'#ff2638':'#ffffff'):'transparent';ctx.shadowBlur=lit?7:0;
     ctx.fillStyle=lit?(isEnemy?'#ff2638':'#ffffff'):'#211b1d';
     ctx.beginPath();ctx.ellipse(eyeX,eyeY,2.4,2.7,.1,0,Math.PI*2);ctx.fill();
+    // Angled, low brows give both silhouettes a focused, slightly angry look.
+    roundLine(eyeX-facing*3,eyeY-4,eyeX+facing*2,eyeY-2.5,2.2,'#252a30');
   }
   ctx.shadowBlur=0;
 
