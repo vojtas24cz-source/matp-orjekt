@@ -15,9 +15,7 @@
     <section class="arena" aria-label="Herní aréna">
       <canvas id="game" width="480" height="270" aria-label="Samurajský souboj"></canvas>
       <div class="hud">
-        <div class="fighter"><span>TY</span><strong id="playerHealth">♥ ♥ ♥</strong></div>
         <div class="status" id="status">Přibliž se k soupeři</div>
-        <div class="fighter enemy-hud"><span>SOPEŘ</span><strong id="enemyHealth">♥ ♥ ♥</strong></div>
       </div>
     </section>
     <section class="controls">
@@ -25,9 +23,9 @@
       <div><kbd>A</kbd><kbd>D</kbd><span>Pohyb</span></div>
       <div><kbd>↑</kbd><kbd>↓</kbd><span>Drž pro horní / dolní postoj; puštěním přejdeš do neutrálu</span></div>
       <div><kbd>SPACE</kbd><span>Útok</span></div>
-      <div><kbd>LEVÝ SHIFT</kbd><span>Drž pro krytí ve zvoleném postoji</span></div>
+      <div><kbd>LEVÝ SHIFT</kbd><span>Krytí ve zvoleném postoji (max. 1 s)</span></div>
     </section>
-    <p class="tip">Při vykrytí soupeřova útoku ho ochromíš na dvě sekundy. Totéž se stane tobě, pokud soupeř vykryje tvůj útok.</p>
+    <p class="tip">Útok má cooldown 3 s pro tebe a 1,5 s pro soupeře. Vykrytý útočník je na 2 s ochromen.</p>
   </main>
   <script src="game.js"></script>
 </body>

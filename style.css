@@ -10,8 +10,7 @@ h1 { margin:0; font:20px 'Press Start 2P',monospace; line-height:1.55; color:#f8
 .level span { color:#fff0c2; }
 .arena { position:relative; border:4px solid #d1a76a; box-shadow:0 0 0 4px #3f2d2a,0 15px 50px #0008; overflow:hidden; }
 canvas { display:block; width:100%; height:auto; image-rendering:pixelated; background:#a8d6d2; }
-.hud { position:absolute; top:12px; left:14px; right:14px; display:flex; align-items:start; justify-content:space-between; pointer-events:none; font-size:24px; text-shadow:2px 2px #1a1d25; }
-.fighter { display:grid; gap:2px; color:#ffdf9a; }.fighter strong { color:#dc6658; letter-spacing:5px; font-size:25px; }.enemy-hud { text-align:right; }.enemy-hud strong { color:#e57869; }
+.hud { position:absolute; top:12px; left:14px; right:14px; display:flex; align-items:start; justify-content:center; pointer-events:none; font-size:24px; text-shadow:2px 2px #1a1d25; }
 .status { color:#fff1c8; background:#1e2532c9; border:2px solid #b79059; padding:4px 12px; min-height:31px; text-align:center; }
 .controls { display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; margin:22px 0 8px; color:#dfd2b2; font-size:21px; }.controls h2 { width:100%; font:12px 'Press Start 2P',monospace; color:#e5b96c; margin:0 0 3px; }
 .controls div { display:flex; gap:5px; align-items:center; }.controls span { margin-left:4px; }

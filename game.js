@@ -3,9 +3,8 @@ const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
 const keys = new Set();
-const stanceNames = { neutral: 'neutrální', up: 'horní', down: 'dolní' };
-const player = { x: 112, y: 0, hp: 3, stance: 'neutral', poseAngle: 0, poseTarget: 0, attack: 0, attackDir: 'neutral', guarding: false, stun: 0, clash: 0, hit: 0, walkPhase: 0, moving: false };
-const enemy = { x: 345, hp: 3, stance: 'neutral', poseAngle: 0, poseTarget: 0, attack: 0, impact: 0, windup: 0, attackDir: 'neutral', guard: 0, stun: 0, clash: 0, hit: 0, cooldown: 1.1, walkPhase: 0, moving: false };
+const player = { x: 112, y: 0, hp: 3, stance: 'neutral', poseAngle: 0, poseTarget: 0, attack: 0, attackCooldown: 0, attackDir: 'neutral', guardTime: 0, guarding: false, stun: 0, clash: 0, hit: 0, walkPhase: 0, moving: false };
+const enemy = { x: 345, hp: 3, stance: 'neutral', poseAngle: 0, poseTarget: 0, attack: 0, impact: 0, windup: 0, attackDir: 'neutral', guard: 0, stun: 0, clash: 0, hit: 0, cooldown: .55, defeatTimer: 0, walkPhase: 0, moving: false };
 let floorScroll = 0, level = 1, message = 'Přibliž se k soupeři', messageTime = 0, gameOver = false;
 const ground = 224;
 player.y = ground;
@@ -27,7 +26,7 @@ function syncPlayerStance() {
   else setStance(player, 'neutral');
 }
 function resetEnemy() {
-  enemy.hp = 3; enemy.x = 350; enemy.cooldown = 1.1; enemy.windup = 0;
+  enemy.hp = 3; enemy.x = 350; enemy.cooldown = .55; enemy.windup = 0; enemy.defeatTimer = 0;
   enemy.attack = 0; enemy.impact = 0; enemy.hit = 0; enemy.guard = 0; enemy.stun = 0; enemy.clash = 0;
   enemy.stance = 'neutral'; enemy.poseAngle = 0; enemy.poseTarget = 0;
   level++; document.querySelector('#level').textContent = level;
@@ -43,32 +42,48 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown') lastStanceKey = 'arrowdown';
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') syncPlayerStance();
   if (!firstPress || gameOver) { if (gameOver && key === 'r') location.reload(); return; }
-  if (e.code === 'Space' && player.attack <= 0 && player.hit <= 0 && player.stun <= 0) {
-    player.attack = .38; player.attackDir = player.stance;
+  if (key === 'shiftleft') {
+    if (player.stun <= 0 && player.attack <= 0) player.guardTime = 1;
+    return;
+  }
+  if (e.code === 'Space' && player.attack <= 0 && player.attackCooldown <= 0 && player.hit <= 0 && player.stun <= 0 && enemy.defeatTimer <= 0) {
+    player.attack = .38; player.attackCooldown = 3; player.attackDir = player.stance;
     if (Math.abs(enemy.x - player.x) < 155) {
       if (enemy.guard > 0 && enemy.stance === player.attackDir) {
         player.attack = .12; player.stun = 2; player.clash = .42; enemy.clash = .42;
         say('Tvůj útok byl vykryt', .8);
-      } else { enemy.hp--; enemy.hit = .3; say('Zásah!'); }
+      } else {
+        enemy.hp--; enemy.hit = .3;
+        if (enemy.hp <= 0) { enemy.defeatTimer = .65; say('Soupeř poražen', .65); }
+        else say('Zásah!');
+      }
     } else say('Mimo dosah', .6);
   }
 });
 window.addEventListener('keyup', e => {
   const key = e.code === 'ShiftLeft' ? 'shiftleft' : e.key.toLowerCase();
   keys.delete(key);
+  if (key === 'shiftleft') player.guardTime = 0;
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') syncPlayerStance();
 });
 
 function update(dt) {
   if (gameOver) return;
   if (messageTime > 0) messageTime -= dt;
-  player.attack = Math.max(0, player.attack - dt); player.stun = Math.max(0, player.stun - dt);
+  player.attack = Math.max(0, player.attack - dt); player.attackCooldown = Math.max(0, player.attackCooldown - dt);
+  player.guardTime = keys.has('shiftleft') ? Math.max(0, player.guardTime - dt) : 0;
+  player.stun = Math.max(0, player.stun - dt);
   player.clash = Math.max(0, player.clash - dt); player.hit = Math.max(0, player.hit - dt);
   enemy.attack = Math.max(0, enemy.attack - dt); enemy.stun = Math.max(0, enemy.stun - dt);
   enemy.clash = Math.max(0, enemy.clash - dt); enemy.hit = Math.max(0, enemy.hit - dt);
   enemy.guard = Math.max(0, enemy.guard - dt);
+  enemy.cooldown = Math.max(0, enemy.cooldown - dt);
+  if (enemy.defeatTimer > 0) {
+    enemy.defeatTimer = Math.max(0, enemy.defeatTimer - dt);
+    if (enemy.defeatTimer <= 0) resetEnemy();
+  }
   syncPlayerStance();
-  player.guarding = keys.has('shiftleft') && player.stun <= 0 && player.attack <= 0;
+  player.guarding = keys.has('shiftleft') && player.guardTime > 0 && player.stun <= 0 && player.attack <= 0;
   player.poseAngle += (player.poseTarget-player.poseAngle)*Math.min(1,dt*12);
   enemy.poseAngle += (enemy.poseTarget-enemy.poseAngle)*Math.min(1,dt*12);
   let moving = false;
@@ -77,19 +92,18 @@ function update(dt) {
   player.x = Math.max(45, Math.min(player.x, 235));
 
   const enemyPreviousX = enemy.x;
-  if (enemy.stun <= 0 && enemy.windup <= 0 && enemy.attack <= 0) enemy.x = Math.max(player.x + 102, enemy.x - 10 * dt);
+  if (enemy.defeatTimer <= 0 && enemy.stun <= 0 && enemy.windup <= 0 && enemy.attack <= 0) enemy.x = Math.max(player.x + 102, enemy.x - 10 * dt);
   if (moving) player.walkPhase += dt * 13;
   if (enemy.x !== enemyPreviousX) enemy.walkPhase += dt * 8;
   player.moving = moving;
   enemy.moving = enemy.x !== enemyPreviousX && enemy.stun <= 0;
 
-  if (enemy.stun <= 0) {
-    enemy.cooldown -= dt;
+  if (enemy.defeatTimer <= 0 && enemy.stun <= 0) {
     if (enemy.impact > 0) {
       enemy.impact -= dt;
       if (enemy.impact <= 0) {
         if (player.guarding && player.stance === enemy.attackDir) {
-          enemy.stun = 2; enemy.attack = 0; enemy.windup = 0; enemy.cooldown = 1.1;
+          enemy.stun = 2; enemy.attack = 0; enemy.windup = 0;
           player.clash = .42; enemy.clash = .42; say('Útok odražen — soupeř ochromen', 1);
         } else {
           player.hp--; player.hit = .45; say('Zásah! Změň postoj a braň se', 1);
@@ -97,25 +111,22 @@ function update(dt) {
       }
     } else if (enemy.windup > 0) {
       enemy.windup -= dt;
-      if (enemy.windup <= 0) { enemy.attack = .34; enemy.impact = .14; enemy.cooldown = 1.1; }
+      if (enemy.windup <= 0) { enemy.attack = .34; enemy.impact = .14; }
     }
-    else if (enemy.cooldown <= 0 && Math.abs(enemy.x - player.x) < 158) {
-      if (Math.random() < .3) {
+    else if (enemy.cooldown <= 0 && enemy.guard <= 0 && Math.abs(enemy.x - player.x) < 158) {
+      if (Math.random() < .12) {
         const guardStance = ['up','down','neutral'][Math.floor(Math.random()*3)];
         setStance(enemy, guardStance);
-        enemy.guard = .8; enemy.cooldown = 1.05;
+        enemy.guard = 1; enemy.cooldown = .25;
       } else {
-      enemy.attackDir = ['up','down','neutral'][Math.floor(Math.random()*3)];
+        enemy.attackDir = ['up','down','neutral'][Math.floor(Math.random()*3)];
         setStance(enemy, enemy.attackDir);
-      enemy.windup = .82;
+        enemy.windup = .82; enemy.cooldown = 1.5;
       }
-    } else if (enemy.cooldown < 0 && Math.abs(enemy.x-player.x) >= 158) enemy.cooldown = .1;
+    }
     }
 
-  if (enemy.hp <= 0) resetEnemy();
   if (player.hp <= 0) { gameOver = true; say('KONEC HRY — stiskni R pro restart', 999); }
-  document.querySelector('#playerHealth').textContent = '♥ '.repeat(Math.max(0,player.hp)).trim() || '—';
-  document.querySelector('#enemyHealth').textContent = '♥ '.repeat(Math.max(0,enemy.hp)).trim() || '—';
   document.querySelector('#status').textContent = messageTime > 0 ? message : 'Vyber postoj a bojuj';
 }
 
@@ -136,10 +147,12 @@ function roundLine(x1,y1,x2,y2,width,color) {
   ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
 }
 function drawFighter(fighter, isEnemy) {
-  const {x,stance,poseAngle,attack,attackDir,hit,windup,guard,guarding,stun,clash,walkPhase,moving}=fighter;
+  const {x,poseAngle,attack,attackDir,hit,windup,guard,guarding,stun,clash,walkPhase,moving,defeatTimer}=fighter;
   const facing=isEnemy?-1:1, blink=hit>0 && Math.floor(hit*18)%2===0;
   if(blink)return;
   ctx.save();
+  const defeatProgress=defeatTimer>0?1-defeatTimer/.65:0;
+  ctx.globalAlpha=1-defeatProgress*.82;
   const walking=moving && stun<=0, step=walking?Math.sin(walkPhase):0;
   const bob=walking?Math.abs(Math.sin(walkPhase))*2:0;
   const progress=attack>0?1-attack/.38:0;
@@ -149,7 +162,7 @@ function drawFighter(fighter, isEnemy) {
   const pull=windup>0?(1-windup/.82)*12:0;
   const stagger=stun>0?-facing*4:0;
   const px=x+facing*lunge+facing*brace+shake+stagger-facing*pull*.45;
-  const bodyY=-bob+(stun>0?Math.sin(performance.now()/95)*3:0);
+  const bodyY=-bob+(stun>0?Math.sin(performance.now()/95)*3:0)+defeatProgress*22;
   const ink='#07090d';
 
   // Rounded black silhouette with a clear walking gait.
@@ -168,6 +181,14 @@ function drawFighter(fighter, isEnemy) {
   ctx.quadraticCurveTo(px,ground-73+bodyY,px-13,ground-68+bodyY);ctx.fill();
   ctx.beginPath();ctx.ellipse(px,ground-79+bodyY,10,13,0,0,Math.PI*2);ctx.fill();
   ctx.beginPath();ctx.ellipse(px-facing*5,ground-90+bodyY,6,5,-.3,0,Math.PI*2);ctx.fill();
+  const litEyes=isEnemy?[fighter.hp>=3,fighter.hp>=2]:[true,true];
+  for(let i=0;i<2;i++){
+    const lit=litEyes[i], eyeX=px+facing*(3+i*5), eyeY=ground-80+bodyY;
+    ctx.shadowColor=lit?(isEnemy?'#ff2638':'#ffffff'):'transparent';ctx.shadowBlur=lit?7:0;
+    ctx.fillStyle=lit?(isEnemy?'#ff2638':'#ffffff'):'#211b1d';
+    ctx.beginPath();ctx.ellipse(eyeX,eyeY,2.4,2.7,.1,0,Math.PI*2);ctx.fill();
+  }
+  ctx.shadowBlur=0;
 
   // The blade follows a smoothly changing angle as the player changes stance.
   let swordAngle=poseAngle;
@@ -211,14 +232,6 @@ function drawFighter(fighter, isEnemy) {
   ctx.strokeStyle=attack>0?'#ffb0a7':(guarding||guard>0)?'#fff0ad':'#ffffff';ctx.lineWidth=1.2;ctx.stroke();
   ctx.shadowBlur=0;
   ctx.fillStyle='#b69263';ctx.beginPath();ctx.ellipse(pommelX,pommelY,4,3,swordAngle,0,Math.PI*2);ctx.fill();
-
-  // Three small marks show the selected high, middle, or low sword plane.
-  const markerX=px-facing*37, active=stance==='up'?0:stance==='neutral'?1:2;
-  for(let i=0;i<3;i++){
-    const markerY=ground-91+i*34;
-    ctx.fillStyle=i===active?'#ffe08e':'#263943';ctx.fillRect(Math.round(markerX-4),markerY,8,8);
-    ctx.strokeStyle=i===active?'#fff5cf':'#c6d9d4';ctx.lineWidth=1;ctx.strokeRect(Math.round(markerX-4)+.5,markerY+.5,7,7);
-  }
 
   // A fast red sweep and recoil replace the old attack badge. A held block braces the body and turns the blade gold.
   if(attack>0){
