@@ -1,0 +1,20 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+:root { color-scheme: dark; font-family: 'VT323', monospace; background:#101925; color:#f5ebd0; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at 50% 0%,#263c4b,#101925 70%); }
+.game-shell { width:min(900px,100%); }
+header { display:flex; justify-content:space-between; align-items:end; margin-bottom:14px; }
+.eyebrow { margin:0 0 7px; color:#e0a85b; font-size:18px; letter-spacing:3px; }
+h1 { margin:0; font:20px 'Press Start 2P',monospace; line-height:1.55; color:#f8edcf; }
+.level { color:#d6ba83; font-size:24px; letter-spacing:2px; }
+.level span { color:#fff0c2; }
+.arena { position:relative; border:4px solid #d1a76a; box-shadow:0 0 0 4px #3f2d2a,0 15px 50px #0008; overflow:hidden; }
+canvas { display:block; width:100%; height:auto; image-rendering:pixelated; background:#a8d6d2; }
+.hud { position:absolute; top:12px; left:14px; right:14px; display:flex; align-items:start; justify-content:space-between; pointer-events:none; font-size:24px; text-shadow:2px 2px #1a1d25; }
+.fighter { display:grid; gap:2px; color:#ffdf9a; }.fighter strong { color:#dc6658; letter-spacing:5px; font-size:25px; }.enemy-hud { text-align:right; }.enemy-hud strong { color:#e57869; }
+.status { color:#fff1c8; background:#1e2532c9; border:2px solid #b79059; padding:4px 12px; min-height:31px; text-align:center; }
+.controls { display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; margin:22px 0 8px; color:#dfd2b2; font-size:21px; }.controls h2 { width:100%; font:12px 'Press Start 2P',monospace; color:#e5b96c; margin:0 0 3px; }
+.controls div { display:flex; gap:5px; align-items:center; }.controls span { margin-left:4px; }
+kbd { min-width:28px; white-space:nowrap; text-align:center; padding:3px 6px; background:#283340; border:1px solid #74808c; border-bottom-width:3px; border-radius:3px; color:#fff2d5; font:17px 'VT323',monospace; }
+.tip { color:#99afb3; font-size:20px; margin:10px 0; }
+@media(max-width:600px) { body{padding:12px}.status{font-size:18px;padding:3px 6px}.hud{font-size:20px}.controls{gap:8px 12px}h1{font-size:15px} }

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cesta samuraje</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header>
+      <div><p class="eyebrow">PIXEL ART DUEL</p><h1>Cesta samuraje</h1></div>
+      <div class="level">LEVEL <span id="level">1</span></div>
+    </header>
+    <section class="arena" aria-label="Herní aréna">
+      <canvas id="game" width="480" height="270" aria-label="Samurajský souboj"></canvas>
+      <div class="hud">
+        <div class="fighter"><span>TY</span><strong id="playerHealth">♥ ♥ ♥</strong></div>
+        <div class="status" id="status">Přibliž se k soupeři</div>
+        <div class="fighter enemy-hud"><span>SOPEŘ</span><strong id="enemyHealth">♥ ♥ ♥</strong></div>
+      </div>
+    </section>
+    <section class="controls">
+      <h2>Ovládání</h2>
+      <div><kbd>A</kbd><kbd>D</kbd><span>Pohyb</span></div>
+      <div><kbd>↑</kbd><kbd>↓</kbd><span>Drž pro horní / dolní postoj; puštěním přejdeš do neutrálu</span></div>
+      <div><kbd>SPACE</kbd><span>Útok</span></div>
+      <div><kbd>LEVÝ SHIFT</kbd><span>Drž pro krytí ve zvoleném postoji</span></div>
+    </section>
+    <p class="tip">Při vykrytí soupeřova útoku ho ochromíš na dvě sekundy. Totéž se stane tobě, pokud soupeř vykryje tvůj útok.</p>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
