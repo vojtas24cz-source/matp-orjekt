@@ -22,7 +22,7 @@ const player = { x:112, hp:3, stance:'neutral', poseAngle:0, poseTarget:0, attac
 const enemy = { x:345, hp:3, stance:'neutral', poseAngle:0, poseTarget:0, attack:0, attackDuration:.34, impact:0, windup:0, windupTotal:.58, attackDir:'neutral', guard:0, reactionTimer:0, reactionStance:null, reactionCooldown:0, observedPlayerStance:'neutral', stun:0, clash:0, hit:0, cooldown:.55, defeatTimer:0, walkPhase:0, moving:false };
 const ground = 224;
 const SWORD_RANGE = 132;
-let mode = 'menu', levelIndex = 0, enemyNumber = 1, enemiesDefeated = 0;
+let mode = 'menu', levelIndex = 0, enemyNumber = 1, enemiesDefeated = 0, pendingLevelIndex = null;
 let floorScroll = 0, lastStanceKey = 'arrowup';
 
 function angleForStance(value) { return value === 'up' ? -.82 : value === 'down' ? .82 : 0; }
@@ -51,7 +51,7 @@ function updateHeader() {
 }
 function updatePanels() {
   ui.menu.hidden = mode !== 'menu';
-  ui.header.hidden = mode === 'menu';
+  ui.header.hidden = mode === 'menu' || mode === 'intermission';
   ui.controls.hidden = mode !== 'playing';
 }
 function spawnEnemy() {
@@ -69,7 +69,7 @@ function spawnEnemy() {
 function startLevel(index) {
   const bossOnly = index === 4;
   levelIndex = bossOnly ? 3 : Math.max(0, Math.min(levels.length - 1, index));
-  enemyNumber = bossOnly ? 4 : 1; enemiesDefeated = bossOnly ? 3 : 0; floorScroll = 0; mode = 'playing';
+  enemyNumber = bossOnly ? 4 : 1; enemiesDefeated = bossOnly ? 3 : 0; pendingLevelIndex = null; floorScroll = 0; mode = 'playing';
   keys.clear(); lastStanceKey = 'arrowup';
   Object.assign(player, {
     x:112, hp:3, stance:'neutral', poseAngle:0, poseTarget:0,
@@ -80,7 +80,7 @@ function startLevel(index) {
   spawnEnemy(); updatePanels(); canvas.focus();
 }
 function returnToMenu() {
-  mode = 'menu'; keys.clear(); player.guardTime = 0; player.guarding = false;
+  mode = 'menu'; pendingLevelIndex = null; keys.clear(); player.guardTime = 0; player.guarding = false;
   ui.levelPicker.hidden = true; updatePanels(); ui.playButton.focus();
 }
 function advanceAfterEnemy() {
@@ -89,8 +89,10 @@ function advanceAfterEnemy() {
     enemyNumber++; spawnEnemy();
     return;
   }
-  if (levelIndex < levels.length - 1) startLevel(levelIndex + 1);
-  else returnToMenu();
+  if (levelIndex < levels.length - 1) {
+    pendingLevelIndex = levelIndex + 1; mode = 'intermission'; keys.clear();
+    player.guardTime = 0; player.guarding = false; updatePanels();
+  } else returnToMenu();
 }
 
 ui.playButton.addEventListener('click', () => {
@@ -103,6 +105,11 @@ window.addEventListener('keydown', e => {
   if (mode === 'menu') {
     if (key === 'p') { e.preventDefault(); ui.levelPicker.hidden = false; ui.levelPicker.focus(); }
     else if (key === 'escape' && !ui.levelPicker.hidden) { ui.levelPicker.hidden = true; ui.playButton.focus(); }
+    return;
+  }
+  if (mode === 'intermission') {
+    if (e.code === 'Space') { e.preventDefault(); startLevel(pendingLevelIndex); }
+    else if (key === 'r') { e.preventDefault(); returnToMenu(); }
     return;
   }
   if (mode === 'dead') {
@@ -363,6 +370,13 @@ function draw() {
   drawBackground();
   if(mode==='playing'||mode==='dead') {
     drawFighter(player,false); drawFighter(enemy,true);
+  }
+  if(mode==='intermission') {
+    rect(0,0,480,270,'#090d18bd');ctx.fillStyle='#fff0d2';ctx.textAlign='center';
+    ctx.font='14px monospace';ctx.fillText('LEVEL DOKONČEN',240,105);
+    ctx.font='12px monospace';ctx.fillText(`DALŠÍ: ${levels[pendingLevelIndex].name}`,240,132);
+    ctx.font='10px monospace';ctx.fillText('MEZERNÍK — POKRAČOVAT',240,164);
+    ctx.fillText('R — ZPĚT DO MENU',240,183);
   }
   if(mode==='dead') {
     rect(0,0,480,270,'#090d18bd');ctx.fillStyle='#fff0d2';ctx.textAlign='center';
