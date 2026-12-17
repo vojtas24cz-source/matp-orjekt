@@ -3,29 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cesta samuraje</title>
+  <title>Cesta Meče</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game-shell">
-    <header>
-      <div><p class="eyebrow">PIXEL ART DUEL</p><h1>Cesta samuraje</h1></div>
-      <div class="level">LEVEL <span id="level">1</span></div>
+    <header id="gameHeader" hidden>
+      <h1>Cesta Meče</h1>
+      <div class="level-info"><span id="levelName"></span><span id="enemyProgress"></span></div>
     </header>
     <section class="arena" aria-label="Herní aréna">
-      <canvas id="game" width="480" height="270" aria-label="Samurajský souboj"></canvas>
-      <div class="hud">
-        <div class="status" id="status">Přibliž se k soupeři</div>
+      <canvas id="game" width="480" height="270" tabindex="0" aria-label="Samurajský souboj"></canvas>
+      <div id="mainMenu" class="menu-overlay">
+        <div class="menu-card">
+          <h1>Cesta Meče</h1>
+          <select id="levelPicker" class="level-picker" aria-label="Level" hidden>
+            <option value="0">Tutorial</option>
+            <option value="1">Noční cesta</option>
+            <option value="2">Půlnoční duel</option>
+            <option value="3">Finále</option>
+          </select>
+          <button id="playButton" type="button">Hrát</button>
+        </div>
       </div>
     </section>
-    <section class="controls">
+    <section id="controls" class="controls" hidden>
       <h2>Ovládání</h2>
       <div><kbd>A</kbd><kbd>D</kbd><span>Pohyb</span></div>
       <div><kbd>↑</kbd><kbd>↓</kbd><span>Drž pro horní / dolní postoj; puštěním přejdeš do neutrálu</span></div>
       <div><kbd>SPACE</kbd><span>Útok</span></div>
       <div><kbd>LEVÝ SHIFT</kbd><span>Krytí ve zvoleném postoji (max. 1 s)</span></div>
     </section>
-    <p class="tip">Útok má cooldown 3 s pro tebe a 1,5 s pro soupeře. Vykrytý útočník je na 2 s ochromen.</p>
   </main>
   <script src="game.js"></script>
 </body>
