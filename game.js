@@ -19,8 +19,9 @@ const levels = [
   { name: 'FINÁLE', enemies: 4, palette: { sky:'#3d0d1b', mountain:'#270b17', cloud:'#672438', pagoda:'#351321', roof:'#1b0b14', door:'#6e2d3f', earth:'#49303d', edge:'#744354', pattern:'#382431', under:'#1d141f', stars:true, moon:'#c24d48' } }
 ];
 const player = { x:112, hp:3, stance:'neutral', poseAngle:0, poseTarget:0, attack:0, attackDuration:.38, attackCooldown:0, attackDir:'neutral', guardTime:0, guarding:false, stun:0, clash:0, hit:0, walkPhase:0, moving:false };
-const enemy = { x:345, hp:3, stance:'neutral', poseAngle:0, poseTarget:0, attack:0, attackDuration:.34, impact:0, windup:0, windupTotal:.58, attackDir:'neutral', guard:0, reactionTimer:0, reactionStance:null, observedPlayerStance:'neutral', stun:0, clash:0, hit:0, cooldown:.55, defeatTimer:0, walkPhase:0, moving:false };
+const enemy = { x:345, hp:3, stance:'neutral', poseAngle:0, poseTarget:0, attack:0, attackDuration:.34, impact:0, windup:0, windupTotal:.58, attackDir:'neutral', guard:0, reactionTimer:0, reactionStance:null, reactionCooldown:0, observedPlayerStance:'neutral', stun:0, clash:0, hit:0, cooldown:.55, defeatTimer:0, walkPhase:0, moving:false };
 const ground = 224;
+const SWORD_RANGE = 132;
 let mode = 'menu', levelIndex = 0, enemyNumber = 1, enemiesDefeated = 0;
 let floorScroll = 0, lastStanceKey = 'arrowup';
 
@@ -39,6 +40,11 @@ function syncPlayerStance() {
   else setStance(player, 'neutral');
 }
 function isFinalBoss() { return levelIndex === 3 && enemyNumber === 4; }
+function randomEnemyInterval() {
+  const current = isFinalBoss() ? .72 : 1.5;
+  const shortest = Math.max(.18,current-.5);
+  return shortest + Math.random()*(current+3-shortest);
+}
 function updateHeader() {
   ui.levelName.textContent = levels[levelIndex].name;
   ui.enemyProgress.textContent = `SOPEŘ ${enemyNumber}/${levels[levelIndex].enemies}`;
@@ -54,15 +60,16 @@ function spawnEnemy() {
     x:350, hp:3, stance:'neutral', poseAngle:0, poseTarget:0,
     attack:0, attackDuration:boss ? .24 : .34, impact:0, windup:0,
     windupTotal:boss ? .30 : .58, attackDir:'neutral', guard:0,
-    reactionTimer:0, reactionStance:null, observedPlayerStance:player.stance,
+    reactionTimer:0, reactionStance:null, reactionCooldown:0, observedPlayerStance:player.stance,
     stun:0, clash:0, hit:0, cooldown:boss ? .3 : .55, defeatTimer:0,
     walkPhase:0, moving:false
   });
   updateHeader();
 }
 function startLevel(index) {
-  levelIndex = Math.max(0, Math.min(levels.length - 1, index));
-  enemyNumber = 1; enemiesDefeated = 0; floorScroll = 0; mode = 'playing';
+  const bossOnly = index === 4;
+  levelIndex = bossOnly ? 3 : Math.max(0, Math.min(levels.length - 1, index));
+  enemyNumber = bossOnly ? 4 : 1; enemiesDefeated = bossOnly ? 3 : 0; floorScroll = 0; mode = 'playing';
   keys.clear(); lastStanceKey = 'arrowup';
   Object.assign(player, {
     x:112, hp:3, stance:'neutral', poseAngle:0, poseTarget:0,
@@ -116,7 +123,7 @@ window.addEventListener('keydown', e => {
   }
   if (e.code === 'Space' && player.attack <= 0 && player.attackCooldown <= 0 && player.hit <= 0 && player.stun <= 0 && enemy.defeatTimer <= 0) {
     player.attack = player.attackDuration; player.attackCooldown = 3; player.attackDir = player.stance;
-    if (Math.abs(enemy.x - player.x) <= 132) {
+    if (Math.abs(enemy.x - player.x) <= SWORD_RANGE) {
       if (enemy.guard > 0 && enemy.stance === player.attackDir) {
         player.attack = .12; player.stun = 2; player.clash = .42; enemy.clash = .42;
       } else {
@@ -146,6 +153,7 @@ function update(dt) {
   enemy.attack = Math.max(0, enemy.attack - dt); enemy.stun = Math.max(0, enemy.stun - dt);
   enemy.clash = Math.max(0, enemy.clash - dt); enemy.hit = Math.max(0, enemy.hit - dt);
   enemy.guard = Math.max(0, enemy.guard - dt); enemy.cooldown = Math.max(0, enemy.cooldown - dt);
+  enemy.reactionCooldown = Math.max(0,enemy.reactionCooldown-dt);
 
   if (enemy.defeatTimer > 0) {
     enemy.defeatTimer = Math.max(0, enemy.defeatTimer - dt);
@@ -156,8 +164,15 @@ function update(dt) {
   syncPlayerStance();
   if (player.stance !== enemy.observedPlayerStance) {
     enemy.observedPlayerStance = player.stance;
-    if (enemy.guard > 0 && enemy.stun <= 0 && Math.random() < .55) {
+    enemy.reactionTimer = 0; enemy.reactionStance = null;
+    const enemyBusy = enemy.stun > 0 || enemy.windup > 0 || enemy.attack > 0 || enemy.impact > 0;
+    if (!enemyBusy && enemy.guard > 0) {
+      if (Math.random() < .58) { enemy.reactionStance = player.stance; enemy.reactionTimer = .16; }
+    } else if (!enemyBusy && enemy.reactionCooldown <= 0 && Math.random() < .65) {
       enemy.reactionStance = player.stance; enemy.reactionTimer = .16;
+      enemy.guard = .7; enemy.reactionCooldown = .9;
+    } else if (!enemyBusy) {
+      setStance(enemy,player.stance);
     }
   }
   if (enemy.reactionTimer > 0) {
@@ -186,10 +201,11 @@ function update(dt) {
   if (enemy.stun <= 0) {
     if (enemy.impact > 0) {
       enemy.impact -= dt;
-      if (enemy.impact <= 0 && !(player.guarding && player.stance === enemy.attackDir)) player.hp--;
-      else if (enemy.impact <= 0) {
-        enemy.stun = 2; enemy.attack = 0; enemy.windup = 0;
-        player.clash = .42; enemy.clash = .42;
+      if (enemy.impact <= 0 && Math.abs(enemy.x-player.x) <= SWORD_RANGE) {
+        if (player.guarding && player.stance === enemy.attackDir) {
+          enemy.stun = 2; enemy.attack = 0; enemy.windup = 0;
+          player.clash = .42; enemy.clash = .42;
+        } else player.hp--;
       }
     } else if (enemy.windup > 0) {
       enemy.windup -= dt;
@@ -197,7 +213,7 @@ function update(dt) {
         enemy.attack = enemy.attackDuration;
         enemy.impact = isFinalBoss() ? .08 : .14;
       }
-    } else if (enemy.cooldown <= 0 && enemy.guard <= 0 && Math.abs(enemy.x-player.x) < 158) {
+    } else if (enemy.cooldown <= 0 && enemy.guard <= 0 && Math.abs(enemy.x-player.x) <= SWORD_RANGE) {
       const boss = isFinalBoss();
       if (Math.random() < (boss ? .06 : .24)) {
         setStance(enemy,player.stance);
@@ -209,7 +225,7 @@ function update(dt) {
         enemy.windupTotal = boss ? .30 : .58;
         enemy.windup = enemy.windupTotal;
         enemy.attackDuration = boss ? .24 : .34;
-        enemy.cooldown = boss ? .72 : 1.5;
+        enemy.cooldown = randomEnemyInterval();
       }
     }
   }
